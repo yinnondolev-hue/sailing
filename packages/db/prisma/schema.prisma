@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum DifficultyLevel {
+  deckhand
+  day_skipper
+  coastal_skipper
+  ocean_master
+}
+
+enum QuestionCategory {
+  rules_of_road
+  basic_navigation
+  safety_basics
+  weather_basics
+  coastal_navigation
+  engine_maintenance
+  advanced_weather
+  passage_planning
+  emergency_procedures
+  celestial_navigation
+  heavy_weather_tactics
+  ocean_racing
+}
+
+model Question {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  text           String
+  options        Json
+  correctIndex   Int              @map("correct_index") @db.SmallInt
+  explanation    String
+  difficulty     DifficultyLevel
+  category       QuestionCategory
+  isPremium      Boolean          @default(false) @map("is_premium")
+  imageUrl       String?          @map("image_url")
+  validatedBy    String?          @map("validated_by")
+  sourceChecksum String           @unique @map("source_checksum")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("questions")
+}
+
+model Player {
+  id                String          @id
+  username          String          @unique
+  rank              DifficultyLevel @default(deckhand)
+  highScore         Int             @default(0) @map("high_score")
+  questionsAnswered Int             @default(0) @map("questions_answered")
+  correctAnswers    Int             @default(0) @map("correct_answers")
+  streakCurrent     Int             @default(0) @map("streak_current")
+  streakBest        Int             @default(0) @map("streak_best")
+  lastPlayedDate    DateTime?       @map("last_played_date") @db.Date
+  subscriptionTier  String          @default("free") @map("subscription_tier")
+  consentAnalytics  Boolean         @default(false) @map("consent_analytics")
+  consentMarketing  Boolean         @default(false) @map("consent_marketing")
+  consentUpdatedAt  DateTime?       @map("consent_updated_at") @db.Timestamptz()
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz()
+
+  sessions          GameSession[]
+  challengeResults  RegattaResult[]
+
+  @@map("players")
+}
+
+model GameSession {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  playerId    String    @map("player_id")
+  score       Int       @default(0)
+  correct     Int       @default(0)
+  total       Int       @default(0)
+  seed        String?
+  mode        String    @default("solo")
+  startedAt   DateTime  @default(now()) @map("started_at") @db.Timestamptz()
+  completedAt DateTime? @map("completed_at") @db.Timestamptz()
+
+  player      Player    @relation(fields: [playerId], references: [id])
+
+  @@map("game_sessions")
+}
+
+model RegattaChallenge {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  challengerId String          @map("challenger_id")
+  shareCode    String          @unique @map("share_code")
+  seed         String
+  questionIds  String[]        @map("question_ids") @db.Uuid
+  expiresAt    DateTime        @map("expires_at") @db.Timestamptz()
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz()
+
+  results      RegattaResult[]
+
+  @@map("regatta_challenges")
+}
+
+model RegattaResult {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  challengeId String           @map("challenge_id") @db.Uuid
+  playerId    String           @map("player_id")
+  score       Int
+  timeMs      Int              @map("time_ms")
+  completedAt DateTime         @default(now()) @map("completed_at") @db.Timestamptz()
+
+  challenge   RegattaChallenge @relation(fields: [challengeId], references: [id])
+  player      Player           @relation(fields: [playerId], references: [id])
+
+  @@unique([challengeId, playerId])
+  @@map("regatta_results")
+}
+
+model MatchRoom {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  roomCode           String           @unique @map("room_code")
+  hostId             String           @map("host_id")
+  status             String           @default("waiting")
+  seed               String?
+  questionIds        String[]         @map("question_ids") @db.Uuid
+  currentQuestionIdx Int              @default(0) @map("current_question_idx")
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+
+  players            MatchRoomPlayer[]
+
+  @@map("match_rooms")
+}
+
+model MatchRoomPlayer {
+  roomId    String    @map("room_id") @db.Uuid
+  playerId  String    @map("player_id")
+  score     Int       @default(0)
+
+  room      MatchRoom @relation(fields: [roomId], references: [id])
+
+  @@id([roomId, playerId])
+  @@map("match_room_players")
+}
+
+model Friendship {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requesterId String   @map("requester_id")
+  addresseeId String   @map("addressee_id")
+  status      String   @default("pending")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@unique([requesterId, addresseeId])
+  @@map("friendships")
+}
