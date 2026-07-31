@@ -12,9 +12,16 @@
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "generate:questions": "tsx --env-file ../../apps/web/.env.local scripts/generate-questions.ts",
+    "daily:generate": "tsx --env-file ../../apps/web/.env.local scripts/daily-pipeline.ts",
+    "revalidate:existing": "tsx --env-file ../../apps/web/.env.local scripts/revalidate-existing.ts",
+    "approve:drafts": "tsx --env-file ../../apps/web/.env.local scripts/approve-all-drafts.ts",
+    "calibrate:difficulty": "tsx --env-file ../../apps/web/.env.local scripts/calibrate-difficulty.ts",
+    "export:aggregate-report": "tsx --env-file ../../apps/web/.env.local scripts/export-aggregate-report.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.112.3",
     "@prisma/client": "^5.22.0",
     "@sailors-trivia/types": "workspace:*"
   },

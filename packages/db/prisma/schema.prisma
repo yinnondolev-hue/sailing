@@ -40,7 +40,9 @@ model Question {
   category       QuestionCategory
   isPremium      Boolean          @default(false) @map("is_premium")
   imageUrl       String?          @map("image_url")
+  diagram        String?
   validatedBy    String?          @map("validated_by")
+  validatorNotes String?          @map("validator_notes")
   sourceChecksum String           @unique @map("source_checksum")
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz()
@@ -66,8 +68,25 @@ model Player {
 
   sessions          GameSession[]
   challengeResults  RegattaResult[]
+  answers           Answer[]
 
   @@map("players")
+}
+
+model Answer {
+  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  playerId   String           @map("player_id")
+  questionId String           @map("question_id") @db.Uuid
+  sessionId  String?          @map("session_id") @db.Uuid
+  category   QuestionCategory
+  correct    Boolean
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+
+  player     Player           @relation(fields: [playerId], references: [id])
+
+  @@index([playerId, createdAt])
+  @@index([playerId, category])
+  @@map("answers")
 }
 
 model GameSession {

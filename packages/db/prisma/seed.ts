@@ -1,14 +1,8 @@
 import { PrismaClient } from '@prisma/client'
-import crypto from 'node:crypto'
+import { questionChecksum } from '../src/checksum'
+import { matchDiagram } from '../scripts/lib/diagram-match'
 
 const prisma = new PrismaClient()
-
-function checksum(text: string, options: string[], correctIndex: number): string {
-  return crypto
-    .createHash('sha256')
-    .update(JSON.stringify({ text, options, correctIndex }))
-    .digest('hex')
-}
 
 const questions = [
   // ── DECKHAND: Rules of Road ──────────────────────────────────────────────
@@ -342,12 +336,13 @@ async function main() {
   console.log('Seeding question bank...')
 
   for (const q of questions) {
-    const sc = checksum(q.text, q.options, q.correctIndex)
+    const sc = questionChecksum(q.text, q.options, q.correctIndex)
     const options = q.options.map((text, id) => ({ id, text }))
+    const diagram = matchDiagram(q.text)
 
     await prisma.question.upsert({
       where: { sourceChecksum: sc },
-      update: {},
+      update: { diagram },
       create: {
         text: q.text,
         options,
@@ -355,6 +350,7 @@ async function main() {
         explanation: q.explanation,
         difficulty: q.difficulty as any,
         category: q.category as any,
+        diagram,
         isPremium: ['celestial_navigation', 'heavy_weather_tactics', 'ocean_racing', 'advanced_weather'].includes(q.category),
         validatedBy: 'seed_v1',
         sourceChecksum: sc,

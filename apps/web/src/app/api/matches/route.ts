@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
   const shuffle = createSeededShuffle(seed)
 
   const questions = await prisma.question.findMany({
-    where: { isPremium: false },
+    where: { isPremium: false, NOT: { validatedBy: 'ai_draft' } },
     take: 50,
     select: { id: true },
   })

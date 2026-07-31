@@ -1,0 +1,50 @@
+name: Daily question generation
+
+on:
+  schedule:
+    - cron: '0 9 * * *' # 09:00 UTC daily
+  workflow_dispatch:
+    inputs:
+      count:
+        description: 'Number of questions to generate'
+        required: false
+        default: '50'
+      backfill:
+        description: 'Spread evenly across all category/difficulty combos instead of the thinnest ones'
+        required: false
+        default: 'false'
+        type: boolean
+      dry_run:
+        description: 'Generate and validate but do not write to the database'
+        required: false
+        default: 'false'
+        type: boolean
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DIRECT_URL: ${{ secrets.DIRECT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @sailors-trivia/db db:generate
+
+      - name: Generate, validate, and publish/quarantine today's questions
+        run: |
+          ARGS="--count=${{ github.event.inputs.count || '50' }}"
+          if [ "${{ github.event.inputs.backfill }}" = "true" ]; then ARGS="$ARGS --backfill"; fi
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          pnpm --filter @sailors-trivia/db exec tsx scripts/daily-pipeline.ts $ARGS
